@@ -158,7 +158,7 @@ function home() {
   const planned = me && !mine.length;
   if (planned) mine = openTasks(tasks.filter((t) => t.suggested === me)).sort(byDue);
   const soon = openTasks().sort(byDue).slice(0, 5);
-  return `<div class="card"><div class="hero"><span class="big">${Math.max(0, d)}</span><span><b>${T("daysToGo")}</b><br><span class="mut">${T("functionsStart")} ${fmtLong(plan.days[0].date)}</span></span></div>
+  return `<div class="card"><div class="hero"><span class="big">${Math.max(0, d)}</span><span><b>${T("daysToGo")}</b><br><span class="mut">${T("functionsStart")} ${fmtLong((plan.days.find((d) => !d.travel) || plan.days[0]).date)}</span></span></div>
       <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
       <div class="small mut" style="margin-top:6px">${T("tasksDone", { n: done, m: total })}</div></div>
     <h2>${T("whoLooking")}</h2>
