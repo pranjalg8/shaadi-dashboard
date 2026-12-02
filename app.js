@@ -6,6 +6,7 @@ const TABS = ["home", "schedule", "stay", "guests", "tasks"];
 const NEXT = { todo: "doing", doing: "done", done: "todo" };
 let pendingUser = null, plan = null, tasks = [], editing = false, showDone = false;
 let tab = "home", who = "All", fn = "All", me = "";
+const monthOpen = new Map(); // later months the person opened or closed on the Tasks tab
 let guests = [], gtab = "confirmed", gq = "", ggr = "All";
 const today = new Date(new Date().toDateString());
 
@@ -19,46 +20,46 @@ me = store.get("me");
 const UI = {
   en: { home: "Home", schedule: "Schedule", stay: "Stay", tasks: "Tasks", edit: "Edit", doneEditing: "Done editing", signOut: "Sign out", lang: "हिन्दी",
     status_todo: "To do", status_doing: "In progress", status_done: "Done",
-    daysToGo: "days to go", functionsStart: "Functions start", tasksDone: "{n} of {m} tasks done", whoLooking: "Who is looking?",
-    nextTasks: "{p}'s next tasks", plannedNote: "Not confirmed yet. These are planned for {p}.", nothingFor: "Nothing for {p} yet.",
-    seeAllOf: "See all {n} of {p}'s tasks", openTasks: "Open tasks", pickName: "Pick your name to see your own tasks first.",
-    comingUp: "Coming up for everyone", allDone: "All tasks are done.", seeAll: "See all tasks",
+    nextFn: "Next function", daysToGo: "days to go", functionsStart: "Functions start", tasksDone: "{n} of {m} tasks done", whoLooking: "Who is looking?",
+    nextTasks: "{p}'s next tasks", plannedNote: "Not confirmed yet. These are planned for {p}.", nothingFor: "Nothing for {p} yet",
+    seeAllOf: "See all {n} of {p}'s tasks", openTasks: "Open tasks", pickName: "Pick your name to see your own tasks first",
+    comingUp: "Coming up for everyone", allDone: "All tasks are done", seeAll: "See all tasks",
     overdueWas: "Overdue, was", due: "Due", plannedFor: "Planned for {p}", owner: "Owner", overdue: "Overdue",
     fn: "Function", allFns: "All functions", all: "All", nToDo: "{n} to do", nDone: "{n} done", tapStatus: "tap a status to change it",
-    noOpen: "No open tasks here.", showDone: "Show {n} done", hideDone: "Hide {n} done", nTodoArrow: "{n} to do ›",
+    noOpen: "No open tasks here", showDone: "Show {n} done", hideDone: "Hide {n} done", nTodoArrow: "{n} to do ›",
     roomsNeed: "Rooms we need", gettingAround: "Getting around (14 & 15 Feb)", alsoSort: "Also to sort",
     loadFail: "Could not load the plan: ", saveFail: "Could not save that change: ", updated: "{n} tasks · updated {t}",
-    pinPrompt: "Enter the PIN to edit tasks", pinBad: "That PIN is not right.", unlock: "Unlock editing", cancel: "Cancel",
-    signInTitle: "Family sign-in", email: "Email", password: "Password", signIn: "Sign in", newPw: "Choose a new password: at least 12 characters, with a capital letter, a small letter and a number", firstSignIn: "First sign-in: choose your own password.", signInFail: "Sign-in failed.",
+    pinPrompt: "Enter the PIN to edit tasks", pinBad: "That PIN is not right", unlock: "Unlock editing", cancel: "Cancel",
+    signInTitle: "Family sign-in", email: "Email", password: "Password", signIn: "Sign in", newPw: "Choose a new password: at least 12 characters, with a capital letter, a small letter and a number", firstSignIn: "First sign-in: choose your own password.", signInFail: "Sign-in failed",
     guestsTab: "Guests", gConfirmed: "Confirmed", gReconsider: "Reconsider", gSearch: "Search name or place", gGroup: "Group", gAllGroups: "All groups",
-    gFamilies: "{n} families", gPeople: "{n} people", gNone: "No guest list has been loaded yet.", gMoveR: "Move to Reconsider", gMoveC: "Move to Confirmed",
-    gRoomsIn: "{n} rooms in the hotels", gRoomsOut: "{n} rooms outside", gNoMatch: "No one matches.", gPriority: "Priority {n}", gUngrouped: "Not grouped", gOldList: "From the old list, not in the shortlist", },
+    gFamilies: "{n} families", gPeople: "{n} people", gNone: "No guest list has been loaded yet", gMoveR: "Move to Reconsider", gMoveC: "Move to Confirmed",
+    gRoomsIn: "{n} rooms in the hotels", gRoomsOut: "{n} rooms outside", gNoMatch: "No one matches", gPriority: "Priority {n}", gFamilies_1: "{n} family", gPeople_1: "{n} person", gRoomsIn_1: "{n} room in the hotels", gRoomsOut_1: "{n} room outside", gUngrouped: "Not grouped", gOldList: "From the old list, not in the shortlist", },
   hi: { home: "होम", schedule: "कार्यक्रम", stay: "ठहरना", tasks: "काम", edit: "बदलें", doneEditing: "बदलना पूरा", signOut: "साइन आउट", lang: "English",
     status_todo: "करना है", status_doing: "चल रहा है", status_done: "पूरा हुआ",
-    daysToGo: "दिन बाकी", functionsStart: "कार्यक्रम शुरू", tasksDone: "{m} में से {n} काम पूरे", whoLooking: "कौन देख रहा है?",
-    nextTasks: "{p} के अगले काम", plannedNote: "अभी पक्का नहीं। ये {p} के लिए सोचे गए हैं।", nothingFor: "{p} के लिए अभी कुछ नहीं।",
-    seeAllOf: "{p} के सभी {n} काम देखें", openTasks: "काम खोलें", pickName: "अपने काम पहले देखने के लिए अपना नाम चुनें।",
-    comingUp: "सबके लिए आगे के काम", allDone: "सभी काम पूरे हो गए।", seeAll: "सभी काम देखें",
+    nextFn: "अगला कार्यक्रम", daysToGo: "दिन बाकी", functionsStart: "कार्यक्रम शुरू", tasksDone: "{m} में से {n} काम पूरे", whoLooking: "कौन देख रहा है?",
+    nextTasks: "{p} के अगले काम", plannedNote: "अभी पक्का नहीं। ये {p} के लिए सोचे गए हैं।", nothingFor: "{p} के लिए अभी कुछ नहीं",
+    seeAllOf: "{p} के सभी {n} काम देखें", openTasks: "काम खोलें", pickName: "अपने काम पहले देखने के लिए अपना नाम चुनें",
+    comingUp: "सबके लिए आगे के काम", allDone: "सभी काम पूरे हो गए", seeAll: "सभी काम देखें",
     overdueWas: "देर हो चुकी, तारीख़", due: "तारीख़", plannedFor: "{p} के लिए सोचा गया", owner: "ज़िम्मेदार", overdue: "देर हो चुकी",
     fn: "कार्यक्रम", allFns: "सभी कार्यक्रम", all: "सभी", nToDo: "{n} करने हैं", nDone: "{n} पूरे", tapStatus: "बदलने के लिए स्थिति पर टैप करें",
-    noOpen: "यहाँ कोई बाकी काम नहीं।", showDone: "{n} पूरे काम दिखाएँ", hideDone: "{n} पूरे काम छिपाएँ", nTodoArrow: "{n} काम ›",
+    noOpen: "यहाँ कोई बाकी काम नहीं", showDone: "{n} पूरे काम दिखाएँ", hideDone: "{n} पूरे काम छिपाएँ", nTodoArrow: "{n} काम ›",
     roomsNeed: "हमें कितने कमरे चाहिए", gettingAround: "आना-जाना (14 और 15 फ़रवरी)", alsoSort: "और भी तय करना है",
     loadFail: "योजना लोड नहीं हो सकी: ", saveFail: "बदलाव सेव नहीं हो सका: ", updated: "{n} काम · अपडेट {t}",
-    pinPrompt: "काम बदलने के लिए पिन डालें", pinBad: "पिन सही नहीं है।", unlock: "बदलना शुरू करें", cancel: "रद्द करें",
-    signInTitle: "परिवार साइन-इन", email: "ईमेल", password: "पासवर्ड", signIn: "साइन इन करें", newPw: "नया पासवर्ड चुनें: कम से कम 12 अक्षर, एक बड़ा अक्षर, एक छोटा अक्षर और एक अंक", firstSignIn: "पहली बार साइन-इन: अपना पासवर्ड चुनें।", signInFail: "साइन-इन नहीं हो सका।",
+    pinPrompt: "काम बदलने के लिए पिन डालें", pinBad: "पिन सही नहीं है", unlock: "बदलना शुरू करें", cancel: "रद्द करें",
+    signInTitle: "परिवार साइन-इन", email: "ईमेल", password: "पासवर्ड", signIn: "साइन इन करें", newPw: "नया पासवर्ड चुनें: कम से कम 12 अक्षर, एक बड़ा अक्षर, एक छोटा अक्षर और एक अंक", firstSignIn: "पहली बार साइन-इन: अपना पासवर्ड चुनें।", signInFail: "साइन-इन नहीं हो सका",
     guestsTab: "मेहमान", gConfirmed: "पक्के", gReconsider: "दोबारा सोचना", gSearch: "नाम या जगह खोजें", gGroup: "समूह", gAllGroups: "सभी समूह",
-    gFamilies: "{n} परिवार", gPeople: "{n} लोग", gNone: "मेहमानों की सूची अभी लोड नहीं हुई।", gMoveR: "दोबारा सोचने वाली सूची में डालें", gMoveC: "पक्की सूची में डालें",
-    gRoomsIn: "होटल में {n} कमरे", gRoomsOut: "बाहर {n} कमरे", gNoMatch: "कोई नहीं मिला।", gPriority: "प्राथमिकता {n}", gUngrouped: "बिना समूह", gOldList: "पुरानी सूची से, शॉर्टलिस्ट में नहीं", },
+    gFamilies: "{n} परिवार", gPeople: "{n} लोग", gNone: "मेहमानों की सूची अभी लोड नहीं हुई", gMoveR: "दोबारा सोचने वाली सूची में डालें", gMoveC: "पक्की सूची में डालें",
+    gRoomsIn: "होटल में {n} कमरे", gRoomsOut: "बाहर {n} कमरे", gNoMatch: "कोई नहीं मिला", gPriority: "प्राथमिकता {n}", gPeople_1: "{n} व्यक्ति", gRoomsIn_1: "होटल में {n} कमरा", gRoomsOut_1: "बाहर {n} कमरा", gUngrouped: "बिना समूह", gOldList: "पुरानी सूची से, शॉर्टलिस्ट में नहीं", },
 };
 let lang = store.get("lang") === "hi" ? "hi" : "en";
-const T = (k, v = {}) => (UI[lang][k] ?? UI.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+const T = (k, v = {}) => ((v.n === 1 && UI[lang][k + "_1"]) || (UI[lang][k] ?? UI.en[k] ?? k)).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
 /* Plan text (titles, notes, names) is translated from plan.hi, which lives in the database. Missing entries stay English. */
 const L = (s) => (lang === "hi" && plan && plan.hi && plan.hi[s]) || s;
 const loc = () => (lang === "hi" ? "hi-IN" : "en-IN");
 function applyStatic() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = T(el.dataset.i18n); });
-  $("lang").textContent = T("lang");
+  $("lang").textContent = T("lang"); $("lang").lang = lang === "hi" ? "en" : "hi";
   $("lang").setAttribute("aria-label", lang === "hi" ? "Switch to English" : "हिन्दी में देखें");
 }
 
@@ -140,54 +141,58 @@ const byDue = (a, b) => a.due.localeCompare(b.due);
 function taskRow(t, withOwner = true) {
   const state = editing
     ? `<button class="state ${t.status}" data-cycle="${esc(t.id)}" aria-label="${T("status_" + t.status)}">${T("status_" + t.status)}</button>`
-    : `<span class="state ${t.status}">${T("status_" + t.status)}</span>`;
+    : `<span class="dot ${t.status}"><span class="sr">${T("status_" + t.status)}</span></span>`;
   const planned = t.suggested && t.suggested !== t.owner ? `<div><span class="tag">${esc(T("plannedFor", { p: L(t.suggested) }))}</span></div>` : "";
   const owner = editing
     ? `<div class="owner"><label class="small" style="margin:0 0 2px" for="o${esc(t.id)}">${T("owner")}</label><select id="o${esc(t.id)}" data-owner="${esc(t.id)}">${people().concat(people().includes(t.owner) ? [] : [t.owner]).map((o) => `<option value="${esc(o)}" ${o === t.owner ? "selected" : ""}>${esc(L(o))}</option>`).join("")}</select></div>`
     : "";
   return `<div class="task">${state}<div class="body"><div class="title">${esc(L(t.title))}</div>
-    <div class="meta">${esc(L(t.event))}${withOwner ? " · " + esc(L(t.owner)) : ""} · <span class="due ${isLate(t) ? "late" : ""}">${isLate(t) ? T("overdueWas") : T("due")} ${fmt(t.due)}</span></div>${planned}${owner}</div></div>`;
+    <div class="meta">${esc(L(t.event))}${withOwner ? " · " + esc(L(t.owner)) : ""} · <span class="due ${isLate(t) ? "late" : ""}">${isLate(t) ? T("overdueWas") : T("due")} <span class="nw">${fmt(t.due)}</span></span>${!editing && t.status === "doing" ? " · " + T("status_doing") : ""}</div>${planned}${owner}</div></div>`;
 }
 const list = (rows, empty) => (rows.length ? `<div class="card flat">${rows.join("")}</div>` : `<div class="card empty">${empty}</div>`);
 
 function home() {
   const total = tasks.length, done = tasks.filter((t) => t.status === "done").length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  const d = daysTo(plan.wedding);
+  const late = tasks.filter(isLate).length, next = plan.days.find((x) => !x.travel && day(x.date) >= today && x.slots[0]?.events[0]);
+  const start = (plan.days.find((x) => !x.travel) || plan.days[0]).date, d = daysTo(start);
   let mine = me ? openTasks(tasks.filter((t) => t.owner === me)).sort(byDue) : [];
   const planned = me && !mine.length;
   if (planned) mine = openTasks(tasks.filter((t) => t.suggested === me)).sort(byDue);
   const soon = openTasks().sort(byDue).slice(0, 5);
-  return `<div class="card"><div class="hero"><span class="big">${Math.max(0, d)}</span><span><b>${T("daysToGo")}</b><br><span class="mut">${T("functionsStart")} ${fmtLong((plan.days.find((d) => !d.travel) || plan.days[0]).date)}</span></span></div>
-      <div class="bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
-      <div class="small mut" style="margin-top:6px">${T("tasksDone", { n: done, m: total })}</div></div>
+  return `<div class="card"><div class="hero"><span class="big">${Math.max(0, d)}</span><span><b>${T("daysToGo")}</b><br><span class="mut">${T("functionsStart")} ${fmtLong(start)}</span></span></div>
+      <div class="next">${next ? `<div><small>${T("nextFn")} · <span class="nw">${fmtLong(next.date)}</span></small><b>${esc(L(next.slots[0].events[0]))}</b></div>` : "<div></div>"}${late ? `<button data-go="tasks" data-who="All" data-fn="All"><small>${T("overdue")}</small><b class="late">${late}</b></button>` : ""}</div>
+      <div class="small mut" style="margin-top:12px">${T("tasksDone", { n: done, m: total })}</div></div>
     <h2>${T("whoLooking")}</h2>
     <div class="who">${people().map((p) => `<button class="pill ${p === me ? "on" : ""}" data-me="${esc(p)}">${esc(L(p))}</button>`).join("")}</div>
-    ${me ? `<h2 style="margin-top:22px">${esc(T("nextTasks", { p: L(me) }))}</h2>${planned && mine.length ? `<p class="mut small" style="margin:-6px 0 10px">${esc(T("plannedNote", { p: L(me) }))}</p>` : ""}${list(mine.slice(0, 6).map((t) => taskRow(t, false)), esc(T("nothingFor", { p: L(me) })))}
+    ${me ? `<h2 style="margin-top:24px">${esc(T("nextTasks", { p: L(me) }))}</h2>${planned && mine.length ? `<p class="mut small" style="margin:0 0 12px">${esc(T("plannedNote", { p: L(me) }))}</p>` : ""}${list(mine.slice(0, 6).map((t) => taskRow(t, false)), esc(T("nothingFor", { p: L(me) })))}
       ${mine.length > 6 ? `<button class="btn" data-go="tasks" data-who="${esc(me)}">${esc(T("seeAllOf", { n: mine.length, p: L(me) }))}</button>` : mine.length ? `<button class="btn" data-go="tasks" data-who="${esc(me)}">${T("openTasks")}</button>` : ""}` : `<p class="mut">${T("pickName")}</p>`}
-    <h2 style="margin-top:26px">${T("comingUp")}</h2>${list(soon.map((t) => taskRow(t)), T("allDone"))}
+    <h2 style="margin-top:32px">${T("comingUp")}</h2>${list(soon.map((t) => taskRow(t)), T("allDone"))}
     <button class="btn" data-go="tasks" data-who="All">${T("seeAll")}</button>`;
 }
 
 function fnKey(date, name) {
   if (date === "2027-02-13") return "Mayna (13 Feb)";
-  const w = name.toLowerCase().split(/[ (]/)[0];
-  return w === "varmala" ? "mandap" : w;
+  return name.toLowerCase().split(/[ (]/)[0];
 }
 const matches = (t, key) => (key === "Mayna (13 Feb)" ? t.event === key : t.event.toLowerCase().split(/[ (]/)[0] === key);
+/* An event links to its tasks only when it has its own open ones. 13 Feb shares one list, so its link sits under the day title. */
 function schedule() {
-  return plan.days.map((dy) => { const seen = new Set(); return `<div class="card day"><h3>${fmtLong(dy.date)}</h3><div class="mut small">${esc(L(dy.title))}</div>` +
-    dy.slots.map((s) => `<div class="part">${esc(L(s.part))}</div>` + s.events.map((e) => {
-      const key = fnKey(dy.date, e), first = !seen.has(key); seen.add(key);
-      const n = first ? openTasks(tasks.filter((t) => matches(t, key))).length : 0;
-      return `<button class="fn" data-go="tasks" data-fn="${esc(tasks.find((t) => matches(t, key))?.event || "All")}"><span>${esc(L(e))}</span>${n ? `<span class="n">${T("nTodoArrow", { n })}</span>` : ""}</button>`;
-    }).join("")).join("") + `</div>`; }).join("");
+  const open = (key) => openTasks(tasks.filter((t) => matches(t, key)));
+  const link = (key, label) => { const ts = open(key); return ts.length
+    ? `<button class="fn" data-go="tasks" data-fn="${esc(ts[0].event)}"><span>${label}</span><span class="n">${T("nTodoArrow", { n: ts.length })}</span></button>`
+    : label ? `<div class="fn"><span>${label}</span></div>` : ""; };
+  return plan.days.map((dy) => {
+    const shared = dy.date === "2027-02-13" ? fnKey(dy.date, "") : "";
+    return `<div class="card day"><h3>${fmtLong(dy.date)}</h3>${shared && open(shared).length ? link(shared, `<span class="mut small">${esc(L(dy.title))}</span>`) : `<div class="mut small">${esc(L(dy.title))}</div>`}` +
+      dy.slots.map((s) => `<div class="part">${esc(L(s.part))}</div>` + s.events.map((e) =>
+        shared || dy.travel ? `<div class="fn"><span>${esc(L(e))}</span></div>` : link(fnKey(dy.date, e), esc(L(e)))).join("")).join("") + `</div>`;
+  }).join("");
 }
 
 function stay() {
   const S = plan.stay, dates = Object.keys(S.totals);
-  const nights = (r) => `<div class="nights">${dates.map((x) => `<div><b>${r[x] || "–"}</b><span>${esc(L(x))}</span></div>`).join("")}</div>`;
-  return `<div class="card"><h3>${T("roomsNeed")}</h3>${`<div class="nights">${dates.map((x) => `<div class="total"><b>${S.totals[x]}</b><span>${esc(L(x))}</span></div>`).join("")}</div>`}</div>` +
+  const nights = (r) => `<div class="nights" style="--n:${dates.length}">${dates.map((x) => `<div><b>${r[x] || "–"}</b><span>${esc(L(x))}</span></div>`).join("")}</div>`;
+  return `<div class="card"><h3>${T("roomsNeed")}</h3>${`<div class="nights" style="--n:${dates.length}">${dates.map((x) => `<div class="total"><b>${S.totals[x]}</b><span>${esc(L(x))}</span></div>`).join("")}</div>`}</div>` +
     S.hotels.map((h) => `<div class="card"><h3>${esc(L(h.name))}</h3><div class="mut small" style="margin-top:4px">${esc(L(h.note))}</div>${nights(h.rooms)}</div>`).join("") +
     `<div class="card"><h3>${T("gettingAround")}</h3><ul class="clean">${S.commute.map((c) => `<li>${esc(L(c))}</li>`).join("")}</ul></div>` +
     `<div class="card"><h3>${T("alsoSort")}</h3><ul class="clean">${S.notes.map((c) => `<li>${esc(L(c))}</li>`).join("")}</ul></div>`;
@@ -198,12 +203,19 @@ function tasksView() {
   const names = ["All", ...people(), ...(tasks.some((t) => t.owner === "Unassigned") ? ["Unassigned"] : [])];
   const pick = tasks.filter((t) => (who === "All" || t.owner === who) && (fn === "All" || t.event === fn)).sort(byDue);
   const open = pick.filter((t) => t.status !== "done"), done = pick.filter((t) => t.status === "done");
-  const groups = new Map();
+  const groups = new Map(), month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   for (const t of open) {
-    const g = isLate(t) ? T("overdue") : day(t.due).toLocaleDateString(loc(), { month: "long", year: "numeric" });
-    (groups.get(g) || groups.set(g, []).get(g)).push(t);
+    const k = isLate(t) ? "late" : t.due.slice(0, 7);
+    (groups.get(k) || groups.set(k, []).get(k)).push(t);
   }
-  const html = [...groups].map(([g, ts]) => `<div class="group ${isLate(ts[0]) ? "late" : ""}">${esc(g)} · ${ts.length}</div><div class="card flat">${ts.map((t) => taskRow(t)).join("")}</div>`).join("");
+  const keys = [...groups.keys()], now = keys.filter((k) => k === "late" || k === month);
+  const html = keys.map((k, i) => {
+    const ts = groups.get(k), name = k === "late" ? T("overdue") : day(ts[0].due).toLocaleDateString(loc(), { month: "long", year: "numeric" });
+    const label = `${esc(name)} · ${ts.length}`, rows = `<div class="card flat">${ts.map((t) => taskRow(t)).join("")}</div>`;
+    if (now.includes(k)) return `<div class="group ${k === "late" ? "late" : ""}">${label}</div>${rows}`;
+    const isOpen = monthOpen.get(k) ?? (!now.length && i === 0);
+    return `<details data-month="${k}" ${isOpen ? "open" : ""}><summary class="group">${label}</summary>${rows}</details>`;
+  }).join("");
   return `<div class="filters"><div class="seg" role="group" aria-label="Whose tasks">${names.map((n) => `<button class="pill ${n === who ? "on" : ""}" data-who="${esc(n)}">${esc(n === "All" ? T("all") : L(n))}</button>`).join("")}</div>
       <label class="small" style="margin:0" for="fnsel">${T("fn")}</label><select id="fnsel">${fns.map((f) => `<option ${f === fn ? "selected" : ""} value="${esc(f)}">${f === "All" ? T("allFns") : esc(L(f))}</option>`).join("")}</select></div>
     <p class="mut small" style="margin:12px 0 0">${T("nToDo", { n: open.length })}${done.length ? " · " + T("nDone", { n: done.length }) : ""}${editing ? " · " + T("tapStatus") : ""}</p>
@@ -216,11 +228,11 @@ function guestRow(g) {
   const reco = g.status === "reconsider";
   const meta = [g.relation, g.location].filter(Boolean).map(esc).join(" · ");
   const tags = [g.priority ? T("gPriority", { n: g.priority }) : "", reco ? "" : (g.rooms_in ? T("gRoomsIn", { n: g.rooms_in }) : "")].filter(Boolean)
-    .map((x) => `<span class="tag" style="margin-right:6px">${esc(x)}</span>`).join("");
+    .map((x) => `<span class="tag quiet" style="margin-right:8px">${esc(x)}</span>`).join("");
   const move = editing ? `<div class="owner"><button class="btn small" data-gmove="${esc(g.id)}">${T(reco ? "gMoveC" : "gMoveR")}</button></div>` : "";
   return `<div class="task"><div class="body"><div class="title">${esc(g.name)}</div>${meta ? `<div class="meta">${meta}</div>` : ""}
     ${g.members ? `<div class="meta">${esc(g.members)}</div>` : ""}${tags ? `<div>${tags}</div>` : ""}${move}</div>
-    <div class="qty"><b>${g.qty || "–"}</b><span>${g.qty === 1 ? "person" : lang === "hi" ? "लोग" : "people"}</span></div></div>`;
+    <div class="qty"><b>${g.qty || "–"}</b><span>${g.qty === 1 ? (lang === "hi" ? "व्यक्ति" : "person") : lang === "hi" ? "लोग" : "people"}</span></div></div>`;
 }
 function guestsList() {
   const q = gq.trim().toLowerCase();
@@ -242,8 +254,8 @@ function guestsView() {
   const ppl = (l) => l.reduce((s, g) => s + (g.qty || 0), 0);
   const groupNames = ["All", ...new Set(guests.filter((g) => (gtab === "reconsider") === (g.status === "reconsider")).map((g) => g.group || T("gUngrouped")))];
   if (!groupNames.includes(ggr)) ggr = "All";
-  const stat = (key, n, p, on) => `<button class="pill ${on ? "on" : ""}" data-gtab="${key}" style="flex:1;text-align:left;padding:10px 14px;border-radius:14px"><div>${T(key === "confirmed" ? "gConfirmed" : "gReconsider")}</div><div style="font-weight:700;font-size:1.3rem">${p}</div><div class="small" style="font-weight:400">${T("gFamilies", { n })}</div></button>`;
-  return `<div class="card" style="padding:12px"><div class="row" style="display:flex;gap:8px">${stat("confirmed", c.length, ppl(c), gtab === "confirmed")}${stat("reconsider", r.length, ppl(r), gtab === "reconsider")}</div></div>
+  const stat = (key, n, p, on) => `<button class="pill ${on ? "on" : ""}" data-gtab="${key}" style="flex:1;text-align:left;padding:12px 16px;border-radius:8px"><div>${T(key === "confirmed" ? "gConfirmed" : "gReconsider")}</div><div style="font-weight:500;font-size:var(--fs-xl)">${p}</div><div class="small" style="font-weight:400">${T("gFamilies", { n })}</div></button>`;
+  return `<div class="card" style="padding:8px"><div class="row" style="display:flex;gap:8px">${stat("confirmed", c.length, ppl(c), gtab === "confirmed")}${stat("reconsider", r.length, ppl(r), gtab === "reconsider")}</div></div>
     ${gtab === "reconsider" ? `<p class="mut small" style="margin:0 0 8px">${T("gOldList")}</p>` : ""}
     <div class="filters"><input id="gq" type="search" placeholder="${esc(T("gSearch"))}" value="${esc(gq)}" aria-label="${esc(T("gSearch"))}" autocomplete="off">
     <label class="small" style="margin:0" for="ggsel">${T("gGroup")}</label><select id="ggsel">${groupNames.map((n) => `<option value="${esc(n)}" ${n === ggr ? "selected" : ""}>${n === "All" ? T("gAllGroups") : esc(n)}</option>`).join("")}</select></div>
@@ -273,6 +285,7 @@ document.addEventListener("click", (e) => {
   if (d.go) { if (d.who !== undefined) who = d.who; if (d.fn !== undefined) { fn = d.fn; if (d.who === undefined) who = "All"; } return go(d.go); }
   if (d.who !== undefined) { who = d.who; return render(); }
 });
+document.addEventListener("click", (e) => { const m = e.target.closest("summary")?.parentElement; if (m?.dataset.month) monthOpen.set(m.dataset.month, !m.open); });
 document.addEventListener("change", (e) => {
   const s = e.target;
   if (s.id === "fnsel") { fn = s.value; return render(); }
