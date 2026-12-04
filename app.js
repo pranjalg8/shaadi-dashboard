@@ -8,7 +8,7 @@ let pendingUser = null, plan = null, tasks = [], editing = false, showDone = fal
 let tab = "home", who = "All", fn = "All", me = "";
 const monthOpen = new Map(); // later months the person opened or closed on the Tasks tab
 let guests = [], gtab = "confirmed", gq = "", ggr = "All";
-const today = new Date(new Date().toDateString());
+let today = new Date(new Date().toDateString());
 
 const store = {
   get(k) { try { return localStorage.getItem(k) || ""; } catch { return ""; } },
@@ -151,16 +151,52 @@ function taskRow(t, withOwner = true) {
 }
 const list = (rows, empty) => (rows.length ? `<div class="card flat">${rows.join("")}</div>` : `<div class="card empty">${empty}</div>`);
 
+/* What comes next. An event with a time in its name drops off when it starts, along with any listed before it. Events
+   without a time stay together until their part of the day ends, because their order is known but their start is not. */
+const PART_END = [[/^morning/i, 12], [/^first half/i, 14], [/^afternoon/i, 17]];
+const partEnd = (p) => 60 * (PART_END.find(([re]) => re.test(p))?.[1] ?? 24);
+function startMin(e) {
+  const m = /(\d{1,2})(?::(\d\d))?(?:\s*[-–]\s*\d{1,2}(?::\d\d)?)?\s*(am|pm)\b/i.exec(e);
+  return m ? ((+m[1] % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 + +(m[2] || 0) : null;
+}
+function nextUp(now = new Date()) {
+  const at = now.getHours() * 60 + now.getMinutes(), t0 = new Date(now.toDateString());
+  for (const x of plan.days) {
+    if (x.travel || day(x.date) < t0) continue;
+    const isToday = +day(x.date) === +t0;
+    for (const s of x.slots) {
+      if (/^all day/i.test(s.part) || (isToday && at >= partEnd(s.part))) continue;
+      const started = isToday ? s.events.findLastIndex((e) => startMin(e) !== null && startMin(e) <= at) : -1;
+      const left = s.events.slice(started + 1);
+      if (!left.length) continue;
+      const timed = left.findIndex((e) => startMin(e) !== null);
+      return { date: x.date, events: left.slice(0, timed < 0 ? 3 : Math.min(timed + 1, 3)) };
+    }
+  }
+  return null;
+}
+let shown = "";
+const stamp = () => new Date().toDateString() + JSON.stringify(nextUp());
+/* Keep Home current while the page stays open or comes back from the background. */
+function tick() {
+  if (!plan) return;
+  today = new Date(new Date().toDateString());
+  if (tab === "home" && !document.hidden && stamp() !== shown) render();
+}
+setInterval(tick, 60000);
+document.addEventListener("visibilitychange", tick);
+
 function home() {
+  shown = stamp();
   const total = tasks.length, done = tasks.filter((t) => t.status === "done").length;
-  const late = tasks.filter(isLate).length, next = plan.days.find((x) => !x.travel && day(x.date) >= today && x.slots[0]?.events[0]);
+  const late = tasks.filter(isLate).length, next = nextUp();
   const start = (plan.days.find((x) => !x.travel) || plan.days[0]).date, d = daysTo(start);
   let mine = me ? openTasks(tasks.filter((t) => t.owner === me)).sort(byDue) : [];
   const planned = me && !mine.length;
   if (planned) mine = openTasks(tasks.filter((t) => t.suggested === me)).sort(byDue);
   const soon = openTasks().sort(byDue).slice(0, 5);
   return `<div class="card"><div class="hero"><span class="big">${Math.max(0, d)}</span><span><b>${T("daysToGo")}</b><br><span class="mut">${T("functionsStart")} ${fmtLong(start)}</span></span></div>
-      <div class="next">${next ? `<div><small>${T("nextFn")} · <span class="nw">${fmtLong(next.date)}</span></small><b>${esc(L(next.slots[0].events[0]))}</b></div>` : "<div></div>"}${late ? `<button data-go="tasks" data-who="All" data-fn="All"><small>${T("overdue")}</small><b class="late">${late}</b></button>` : ""}</div>
+      <div class="next">${next ? `<div><small>${T("nextFn")} · <span class="nw">${fmtLong(next.date)}</span></small>${next.events.map((e) => `<b>${esc(L(e))}</b>`).join("")}</div>` : "<div></div>"}${late ? `<button data-go="tasks" data-who="All" data-fn="All"><small>${T("overdue")}</small><b class="late">${late}</b></button>` : ""}</div>
       <div class="small mut" style="margin-top:12px">${T("tasksDone", { n: done, m: total })}</div></div>
     <h2>${T("whoLooking")}</h2>
     <div class="who">${people().map((p) => `<button class="pill ${p === me ? "on" : ""}" data-me="${esc(p)}">${esc(L(p))}</button>`).join("")}</div>
